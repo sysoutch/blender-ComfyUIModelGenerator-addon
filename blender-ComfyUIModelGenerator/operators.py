@@ -197,6 +197,23 @@ def wait_for_completion(server_url, prompt_id):
             break
     return None
 
+def import_model_file(filepath):
+    try:
+        ext = filepath.split('.')[-1].lower()
+        if ext == "glb":
+            bpy.ops.import_scene.gltf(filepath=filepath)
+        elif ext == "obj":
+            bpy.ops.import_scene.obj(filepath=filepath)
+        elif ext == "fbx":
+            bpy.ops.import_scene.fbx(filepath=filepath)
+        else:
+            bpy.ops.import_scene.gltf(filepath=filepath)
+        set_status("Imported successfully", os.path.basename(filepath))
+        log(f"Imported {os.path.basename(filepath)} successfully")
+    except Exception as e:
+        set_status("Import Error", str(e))
+        log(f"Import failed: {e}")
+
 # ------------------------------
 # Operators
 # ------------------------------
@@ -217,6 +234,43 @@ class ComfyUIGenerateOperator(bpy.types.Operator):
         ), daemon=True).start()
         return {'FINISHED'}
 
+class ComfyUIImportOperator(bpy.types.Operator, ImportHelper):
+    bl_idname = "wm.comfyui_import_model"
+    bl_label = "Import Model"
+
+    def execute(self, context):
+        scene = context.scene
+        if not scene.comfyui_model_info:
+            self.report({'ERROR'}, "No model info to import")
+            return {'CANCELLED'}
+        model_info = json.loads(scene.comfyui_model_info)
+        download_url = model_info["model_url"]
+        temp_file = os.path.join(bpy.app.tempdir, model_info['filename'])
+        try:
+            r = requests.get(download_url)
+            if r.status_code != 200:
+                raise Exception(f"Download failed: {r.status_code}")
+            with open(temp_file, "wb") as f:
+                f.write(r.content)
+            import_model_file(temp_file)
+        except Exception as e:
+            set_status("Import Error", str(e))
+            log(f"Import failed: {e}")
+        return {'FINISHED'}
+
+class ComfyUIImportLocalOperator(bpy.types.Operator, ImportHelper):
+    bl_idname = "wm.comfyui_import_local_model"
+    bl_label = "Import Local Model"
+    filename_ext = ".glb;.obj;.fbx"
+
+    def execute(self, context):
+        filepath = self.filepath
+        if not os.path.exists(filepath):
+            self.report({'ERROR'}, f"File not found: {filepath}")
+            return {'CANCELLED'}
+        import_model_file(filepath)
+        return {'FINISHED'}
+
 class ComfyUIClearLogOperator(bpy.types.Operator):
     bl_idname = "wm.comfyui_clear_log"
     bl_label = "Clear Log"
@@ -230,5 +284,7 @@ class ComfyUIClearLogOperator(bpy.types.Operator):
 # ------------------------------
 classes = [
     ComfyUIGenerateOperator,
-    ComfyUIClearLogOperator
+    ComfyUIClearLogOperator,
+    ComfyUIImportOperator,
+    ComfyUIImportLocalOperator
 ]
