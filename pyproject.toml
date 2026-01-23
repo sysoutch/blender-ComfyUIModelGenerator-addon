@@ -28,9 +28,11 @@ Documentation = "https://github.com/sysoutch/blender-ComfyUIModelGenerator-addon
 "Bug Tracker" = "https://github.com/sysoutch/blender-ComfyUIModelGenerator-addon/issues"
 
 [tool.comfy]
-PublisherId = ""
+PublisherId = "urage"
 DisplayName = "blender-ComfyUIModelGenerator-addon"
 Icon = ""
-includes = [] 
+includes = [
+    "*.py",
+    "web/docs/BlenderGenerator.md"
+]
 # "requires-comfyui" = ">=1.0.0"  # ComfyUI version compatibility
-

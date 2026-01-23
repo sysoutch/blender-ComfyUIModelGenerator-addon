@@ -22,24 +22,8 @@ class ComfyUIPanel(bpy.types.Panel):
         col.prop(scene, "comfyui_workflow_path", text="Workflow File")
         col.prop(scene, "comfyui_input_image", text="Input Image")
 
-        if scene.comfyui_preview_image:
-            col.template_preview(scene.comfyui_preview_image, show_buttons=False)
-
         col.operator("wm.comfyui_generate_model", icon='PLAY')
         col.operator("wm.comfyui_import_model", icon='IMPORT')
-        col.operator("wm.comfyui_import_local_model", icon='FILE_FOLDER')
-
-        # ---------------------------
-        # Warning Box Section (Collapsible)
-        # ---------------------------
-        if scene.comfyui_exp_warning:
-            warning_box = col.box()
-            warning_box.label(text="⚠️ Warning:", icon='ERROR')
-            warning_box.label(text="Merge your original mesh and then continue remeshing on a duplicate.")
-            warning_box.label(text="If textures get messed up when merging, convert tris to quads first and try again.")
-            warning_box.operator("wm.comfyui_duplicate_object", text="Duplicate Selected Object", icon='DUPLICATE')
-        else:
-            col.prop(scene, "comfyui_exp_warning", text="⚠️ Warning", icon='ERROR')
 
         # ---------------------------
         # Status / Progress Section
