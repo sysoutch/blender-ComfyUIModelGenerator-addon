@@ -87,7 +87,6 @@ def register_scene_props():
     bpy.types.Scene.comfyui_exp_warning = bpy.props.BoolProperty(name="Expand Warning", default=True)
     bpy.types.Scene.comfyui_exp_log = bpy.props.BoolProperty(name="Expand Log", default=True)
     bpy.types.Scene.comfyui_status = bpy.props.StringProperty(default="Ready")
-    bpy.types.Scene.comfyui_progress = bpy.props.StringProperty(default="")
     bpy.types.Scene.comfyui_model_info = bpy.props.StringProperty(default="")
     bpy.types.Scene.comfyui_log = bpy.props.StringProperty(default="")
 
@@ -99,16 +98,15 @@ def unregister_scene_props():
     del bpy.types.Scene.comfyui_input_image
     del bpy.types.Scene.comfyui_preview_image
     del bpy.types.Scene.comfyui_status
-    del bpy.types.Scene.comfyui_progress
     del bpy.types.Scene.comfyui_model_info
     del bpy.types.Scene.comfyui_log
 
 # ------------------------------
 # Queue / Logging functions
 # ------------------------------
-def set_status(status, progress=""):
-    _status_queue.put((status, progress))
-    _log_queue.put(f"[STATUS] {status} | {progress}")
+def set_status(status, progress_text=""):
+    _status_queue.put((status, progress_text))
+    _log_queue.put(f"[STATUS] {status} | {progress_text}")
 
 def set_model_info(model_info: dict):
     _model_info_queue.put(model_info)
@@ -121,15 +119,21 @@ def process_queues():
     scene = bpy.context.scene
     try:
         while not _status_queue.empty():
-            status, progress = _status_queue.get_nowait()
+            status, progress_text = _status_queue.get_nowait()
             scene.comfyui_status = status
-            scene.comfyui_progress = progress
+            
         while not _model_info_queue.empty():
             info = _model_info_queue.get_nowait()
             scene.comfyui_model_info = json.dumps(info)
+            
         while not _log_queue.empty():
             entry = _log_queue.get_nowait()
-            scene.comfyui_log += entry + "\n"
+            # Put newest entry at the top
+            current_logs = scene.comfyui_log.split('\n')
+            new_logs = [entry] + current_logs
+            # Keep only the last 100 entries to maintain performance
+            scene.comfyui_log = "\n".join(new_logs[:100])
+            
     except Exception as e:
         print(f"[ComfyUI] Queue error: {e}")
     return 0.5
@@ -223,6 +227,7 @@ def generate_model_thread(server_url, workflow_path, input_image):
 def wait_for_completion(server_url, prompt_id, workflow_data):
     import time
     import requests
+    total_nodes = len(workflow_data)
     max_tries = 120 
     delay = 5
 
@@ -241,7 +246,7 @@ def wait_for_completion(server_url, prompt_id, workflow_data):
 
     for i in range(max_tries):
         try:
-            set_status("Processing...", f"Checking completion ({i+1}/{max_tries})")
+            set_status("Processing...", f"Checking completion")
             r = requests.get(f"{server_url}/history/{prompt_id}")
             
             if r.status_code != 200:
@@ -250,6 +255,7 @@ def wait_for_completion(server_url, prompt_id, workflow_data):
 
             hist = r.json()
             if prompt_id in hist:
+                set_status("Finishing", "Download starting...")
                 prompt_output = hist[prompt_id].get("outputs", {})
                 
                 # 2. Search all outputs for a match to our target_prefix
@@ -296,6 +302,7 @@ def import_model_file(filepath):
                             if region.type == 'WINDOW':
                                 with bpy.context.temp_override(window=window, area=area, region=region):
                                     bpy.ops.view3d.view_selected()
+                                return None
         else:
             log(f"Import failed: File {filepath} not found.")
     except Exception as e:

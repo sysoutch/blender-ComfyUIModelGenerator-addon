@@ -28,17 +28,34 @@ class ComfyUIPanel(bpy.types.Panel):
         # ---------------------------
         # Status / Progress Section
         # ---------------------------
-        col.label(text=f"Status: {scene.comfyui_status}")
-        if scene.comfyui_progress:
-            col.label(text=f"Progress: {scene.comfyui_progress}")
-
+        status_box = col.box()
+        status_box.label(text=f"Status: {scene.comfyui_status}", icon='INFO')
+        
         # ---------------------------
         # Log Section (Collapsible)
         # ---------------------------
+        row = col.row(align=True)
+        log_icon = 'TRIA_DOWN' if scene.comfyui_exp_log else 'TRIA_RIGHT'
+        row.prop(scene, "comfyui_exp_log", text="Session Log", icon=log_icon, emboss=False)
+        
         if scene.comfyui_exp_log:
             log_box = col.box()
-            log_box.label(text="Log:")
-            log_box.prop(scene, "comfyui_log", text="")
+            
+            # Display lines individually as labels for better readability
+            lines = scene.comfyui_log.split('\n')
+            
+            # Create a small scroll-like area by limiting display to 8 lines
+            for line in lines[:8]: 
+                if line.strip():
+                    # Pick an icon based on content
+                    line_icon = 'INFO'
+                    if "[ERROR]" in line.upper() or "EXCEPTION" in line.upper():
+                        line_icon = 'ERROR'
+                    elif "[STATUS]" in line.upper():
+                        line_icon = 'PLAY'
+                        
+                    log_box.label(text=line, icon=line_icon)
+
             log_box.operator("wm.comfyui_clear_log", text="Clear Log", icon='X')
         else:
             col.prop(scene, "comfyui_exp_log", text="Log", icon='TEXT')
